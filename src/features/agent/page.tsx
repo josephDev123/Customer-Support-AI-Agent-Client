@@ -1,28 +1,39 @@
-import { type FormEvent, type ReactNode, useRef, useState } from "react"
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
 import { useStream } from "@langchain/react"
+import type { BaseMessage } from "@langchain/core/messages"
 import {
   Activity,
   AlertCircle,
   ArrowUp,
   Bot,
-  Check,
+  ChevronDown,
   CircleHelp,
-  Copy,
   GitBranch,
   LoaderCircle,
-  Mail,
   MessageSquareText,
   Moon,
+  Pause,
   Plus,
   ShieldCheck,
   Sparkles,
   Sun,
   User,
+  Workflow,
   X,
   Zap,
 } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
+import {
+  GraphCanvas,
+  type NodeStatus,
+} from "@/features/agent/components/graph-canvas"
 import { cn } from "@/lib/utils"
 
 type SupportState = {
@@ -33,10 +44,26 @@ type SupportState = {
   needsClarification?: boolean
   missingInformation?: string[]
   response?: string
+  [key: string]: unknown
 }
-type SupportInterrupt = { reason?: string; missingInformation?: string[] }
-type Message = { id: string; role: "user" | "assistant"; content: string }
-type TraceItem = { node: string; label: string; complete: boolean }
+
+type SupportInterrupt = {
+  reason?: string
+  missingInformation?: string[]
+}
+
+type Message = {
+  id: string
+  role: "user" | "assistant"
+  content: string
+}
+
+type AgentSessionProps = {
+  onNewConversation: () => void
+}
+
+type Panel = "graph" | "state"
+
 const intents: Record<string, string> = {
   faq: "General question",
   order_status: "Order status",
@@ -49,13 +76,46 @@ const intents: Record<string, string> = {
   human_agent: "Human support",
   unknown: "Unclassified",
 }
+
 const starterPrompts = [
   "Where is my order?",
   "What is your refund policy?",
   "I was charged twice for my subscription.",
 ]
 
+function describeError(error: unknown, fallback: string) {
+  if (error instanceof Error && error.message) return error.message
+  if (typeof error === "string" && error) return error
+  return fallback
+}
+
+function getMessageText(message: BaseMessage) {
+  if (typeof message.content === "string") return message.content
+  if (!Array.isArray(message.content)) return ""
+
+  return message.content
+    .map((block) =>
+      isRecord(block) && typeof block.text === "string" ? block.text : ""
+    )
+    .join("")
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null
+}
+
 export default function AgentPage() {
+  const [sessionKey, setSessionKey] = useState(0)
+
+  return (
+    <AgentSession
+      key={sessionKey}
+      onNewConversation={() => setSessionKey((current) => current + 1)}
+    />
+  )
+}
+
+function AgentSession({ onNewConversation }: AgentSessionProps) {
   const { theme, setTheme } = useTheme()
   const stream = useStream<SupportState, SupportInterrupt>({
     assistantId: "agent",
@@ -63,419 +123,777 @@ export default function AgentPage() {
   })
 
   const [draft, setDraft] = useState("")
-  const [email, setEmail] = useState("")
   const [messages, setMessages] = useState<Message[]>([])
-  const [copied, setCopied] = useState(false)
+  const [nodeStatuses, setNodeStatuses] = useState<Record<string, NodeStatus>>(
+    {}
+  )
+  const [graph, setGraph] = useState<Awaited<
+    ReturnType<typeof stream.client.assistants.getGraph>
+  > | null>(null)
+  const [graphStatus, setGraphStatus] = useState<"loading" | "ready" | "error">(
+    "loading"
+  )
+  const [graphAttempt, setGraphAttempt] = useState(0)
+  const [graphError, setGraphError] = useState<string | null>(null)
+  const [taskError, setTaskError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [panel, setPanel] = useState<Panel>("graph")
+  const [activeQuestion, setActiveQuestion] = useState("")
+  const [runSequence, setRunSequence] = useState(0)
+  const [streamMessageStart, setStreamMessageStart] = useState(0)
+  const [interruptReply, setInterruptReply] = useState("")
 
   const bottom = useRef<HTMLDivElement>(null)
+  const composer = useRef<HTMLTextAreaElement>(null)
   const state = stream.values
   const response = state.response?.trim()
-  const interrupt = stream.interrupt as { value: SupportInterrupt } | undefined
-  const error = stream.error
-    ? "The agent could not be reached. Check that the LangGraph server is running."
-    : null
-  const trace = getTrace(state)
-  const progress = trace.length
-    ? (trace.filter((item) => item.complete).length / trace.length) * 100
-    : 0
-  const scroll = () =>
+  const streamedAssistantText = stream.messages
+    .slice(streamMessageStart)
+    .filter((message) => message.getType() === "ai")
+    .map(getMessageText)
+    .filter(Boolean)
+    .at(-1)
+  const apiUrl =
+    import.meta.env.VITE_LANGGRAPH_API_URL ?? "http://localhost:2024"
+  const completedNodes =
+    graph?.nodes.filter(
+      (node) =>
+        (nodeStatuses[String(node.id)] ?? nodeStatuses[node.name ?? ""]) ===
+        "complete"
+    ).length ?? 0
+  const graphProgress =
+    graph?.nodes.length && completedNodes
+      ? completedNodes / graph.nodes.length
+      : 0
+  const visibleNodeStatuses =
+    stream.interrupts.length > 0
+      ? Object.fromEntries(
+          Object.entries(nodeStatuses).map(([name, status]) => [
+            name,
+            status === "running" ? "interrupted" : status,
+          ])
+        )
+      : nodeStatuses
+  const currentAnswer =
+    runSequence > 0 &&
+    !stream.isLoading &&
+    !stream.interrupts.length &&
+    !stream.error &&
+    response &&
+    state.customerQuestion === activeQuestion
+      ? {
+          id: `assistant-${runSequence}`,
+          role: "assistant" as const,
+          content: response,
+        }
+      : null
+  const visibleMessages =
+    currentAnswer &&
+    !messages.some((message) => message.id === currentAnswer.id)
+      ? [...messages, currentAnswer]
+      : messages
+  const graphStatusLabel = stream.isLoading
+    ? "Running"
+    : stream.interrupts.length
+      ? "Needs input"
+      : stream.error || actionError || graphStatus === "error"
+        ? "Issue"
+        : graphStatus === "ready"
+          ? "Ready"
+          : "Connecting"
+  const scrollToBottom = () =>
     requestAnimationFrame(() =>
       bottom.current?.scrollIntoView({ behavior: "smooth" })
     )
 
-  const submit = async (event: FormEvent) => {
+  useEffect(() => {
+    const controller = new AbortController()
+
+    stream.client.assistants
+      .getGraph(stream.assistantId, { signal: controller.signal })
+      .then((result) => {
+        setGraph(result)
+        setGraphStatus("ready")
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return
+        setGraph(null)
+        setGraphStatus("error")
+        setGraphError(
+          describeError(error, "Could not load the agent graph from LangGraph.")
+        )
+      })
+
+    return () => controller.abort()
+  }, [graphAttempt, stream.assistantId, stream.client])
+
+  const thread = stream.getThread()
+
+  useEffect(() => {
+    if (!thread) return
+    let disposed = false
+    let unsubscribe: (() => Promise<void>) | undefined
+
+    const subscribeToTasks = async () => {
+      const taskEvents = await thread.subscribe("tasks")
+      if (disposed) {
+        await taskEvents.unsubscribe()
+        return
+      }
+
+      unsubscribe = () => taskEvents.unsubscribe()
+      for await (const event of taskEvents) {
+        if (disposed || event.method !== "tasks") continue
+        const task = event.params.data
+        if (!isRecord(task) || typeof task.name !== "string") continue
+        const taskName = task.name
+
+        const status: NodeStatus =
+          "error" in task
+            ? "error"
+            : "result" in task
+              ? "complete"
+              : "input" in task
+                ? "running"
+                : "waiting"
+
+        setNodeStatuses((current) => ({ ...current, [taskName]: status }))
+      }
+    }
+
+    void subscribeToTasks().catch((error: unknown) => {
+      if (disposed) return
+      setTaskError(
+        describeError(error, "Could not read node execution events.")
+      )
+    })
+
+    return () => {
+      disposed = true
+      if (unsubscribe) void unsubscribe()
+    }
+  }, [thread])
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const question = draft.trim()
     if (!question || stream.isLoading) return
+
     setDraft("")
+    setActionError(null)
+    setTaskError(null)
+    setNodeStatuses({})
+    setStreamMessageStart(stream.messages.length)
+    setActiveQuestion(question)
+    setRunSequence((current) => current + 1)
+    const previousAnswer =
+      currentAnswer &&
+      !messages.some((message) => message.id === currentAnswer.id)
+        ? currentAnswer
+        : null
     setMessages((current) => [
       ...current,
-      { id: `${Date.now()}`, role: "user", content: question },
+      ...(previousAnswer ? [previousAnswer] : []),
+      { id: `user-${Date.now()}`, role: "user", content: question },
     ])
-    await stream.submit({
-      customerQuestion: question,
-      ...(email ? { customerMail: email } : {}),
-    })
-    scroll()
+
+    try {
+      await stream.submit(
+        {
+          customerQuestion: question,
+          // ...(email ? { customerMail: email } : {}),
+        },
+        {
+          config: {
+            configurable: {
+              email: "josephuzuegbu55@gmail.com",
+            },
+          },
+        }
+      )
+      scrollToBottom()
+    } catch (error) {
+      setActionError(
+        describeError(error, "The question could not be sent to the agent.")
+      )
+    }
   }
 
-  const answerInterrupt = async (event: FormEvent) => {
+  const answerInterrupt = async (
+    event: FormEvent<HTMLFormElement>,
+    interruptId?: string
+  ) => {
     event.preventDefault()
-    if (!email.trim() || stream.isLoading) return
-    await stream.respond(email.trim())
-    scroll()
+    const answer = interruptReply.trim()
+    if (!answer || stream.isLoading) return
+
+    setActionError(null)
+    try {
+      await stream.respond(answer, interruptId ? { interruptId } : undefined)
+      setInterruptReply("")
+      scrollToBottom()
+    } catch (error) {
+      setActionError(
+        describeError(error, "The agent could not resume with that reply.")
+      )
+    }
   }
 
-  const reset = () => {
-    setDraft("")
-    setEmail("")
-    setMessages([])
-    void stream.stop({ cancel: true })
+  const stopRun = async () => {
+    setActionError(null)
+    try {
+      await stream.stop({ cancel: true })
+    } catch (error) {
+      setActionError(
+        describeError(error, "The agent run could not be stopped.")
+      )
+    }
   }
 
-  const assistantText =
-    response || (stream.isLoading ? "Working through your request…" : "")
+  const startNewConversation = async () => {
+    setActionError(null)
+    try {
+      if (stream.isLoading) await stream.stop({ cancel: true })
+      onNewConversation()
+    } catch (error) {
+      setActionError(
+        describeError(error, "The current conversation could not be closed.")
+      )
+    }
+  }
+
+  const assistantError = stream.error
+    ? describeError(
+        stream.error,
+        "The agent could not be reached. Check the LangGraph server."
+      )
+    : null
+  const visibleError = actionError ?? assistantError
+  const assistantRunning = stream.isLoading && !stream.interrupts.length
+  const hasMessages = messages.length > 0
 
   return (
-    <main className="min-h-svh bg-[#071016] text-slate-100">
-      <div className="mx-auto flex min-h-svh max-w-[1600px] flex-col border-x border-white/[0.06] bg-[radial-gradient(circle_at_75%_-20%,rgba(21,112,131,0.18),transparent_34%),#0a151b]">
-        <header className="flex h-20 items-center justify-between border-b border-white/[0.07] px-5 md:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-cyan-300 text-[#061016]">
-              <Sparkles className="size-5" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold tracking-wide">
-                Joseph Customer support
-              </p>
-              <p className="text-xs text-slate-500">AI service desk</p>
-            </div>
+    <main className="agent-app min-h-svh bg-background text-foreground">
+      <header className="agent-header flex h-[72px] items-center justify-between border-b border-border px-4 sm:px-6 xl:px-8">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="agent-mark flex size-10 shrink-0 items-center justify-center rounded-xl">
+            <Workflow className="size-5" aria-hidden="true" />
           </div>
-          <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-1.5 text-xs text-emerald-300 sm:flex">
-              <span className="size-1.5 rounded-full bg-emerald-300" /> Graph
-              online
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-slate-400 hover:bg-white/[0.07] hover:text-white"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              aria-label="Toggle theme"
-            >
-              {theme === "dark" ? (
-                <Sun className="size-4" />
-              ) : (
-                <Moon className="size-4" />
-              )}
-            </Button>
-            <Button
-              variant="outline"
-              className="border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]"
-              onClick={reset}
-            >
-              <Plus className="mr-2 size-4" />
-              New conversation
-            </Button>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">Joseph Support</p>
+            <p className="text-xs text-muted-foreground">
+              Customer support workspace
+            </p>
           </div>
-        </header>
-        <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <section className="flex min-h-[calc(100svh-5rem)] min-w-0 flex-col">
-            <div className="border-b border-white/[0.06] px-5 py-7 md:px-10">
-              <div className="mx-auto max-w-3xl">
-                <p className="mb-2 text-xs font-medium tracking-[0.22em] text-cyan-300/75 uppercase">
-                  Joseph Customer support
-                </p>
-                <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-                  How can we help today?
-                </h1>
-                <p className="mt-2 max-w-xl text-sm leading-6 text-slate-400">
-                  Ask a question and watch your request move through Joseph’s
-                  support graph in real time.
-                </p>
+        </div>
+
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div
+            className={cn(
+              "agent-connection hidden items-center gap-2 rounded-full border px-3 py-1.5 text-xs sm:flex",
+              graphStatus === "ready"
+                ? "agent-connection--ready"
+                : graphStatus === "error"
+                  ? "agent-connection--error"
+                  : "agent-connection--pending"
+            )}
+            aria-live="polite"
+          >
+            <span className="agent-connection-dot" />
+            {graphStatus === "ready"
+              ? "LangGraph connected"
+              : graphStatus === "error"
+                ? "LangGraph unavailable"
+                : "Connecting to LangGraph"}
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="agent-icon-button"
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+          >
+            {theme === "dark" ? (
+              <Sun className="size-4" aria-hidden="true" />
+            ) : (
+              <Moon className="size-4" aria-hidden="true" />
+            )}
+          </Button>
+          <Button
+            variant="outline"
+            className="agent-new-button"
+            onClick={() => void startNewConversation()}
+            disabled={stream.isLoading}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">New conversation</span>
+            <span className="sm:hidden">New</span>
+          </Button>
+        </div>
+      </header>
+
+      <div className="agent-layout">
+        <section
+          className="agent-conversation"
+          aria-labelledby="conversation-title"
+        >
+          <div className="agent-conversation-heading">
+            <div className="min-w-0">
+              <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
+                <Sparkles className="size-4 text-primary" aria-hidden="true" />
+                <span>Customer support</span>
               </div>
+              <h1
+                id="conversation-title"
+                className="text-2xl font-semibold tracking-tight sm:text-3xl"
+              >
+                How can we help?
+              </h1>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+                Send a customer question to the support agent and follow its
+                work through the graph.
+              </p>
             </div>
-            <div className="flex-1 overflow-y-auto px-5 py-8 md:px-10">
-              <div className="mx-auto flex max-w-3xl flex-col gap-5">
-                {!messages.length && !assistantText && !stream.isLoading && (
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    {starterPrompts.map((item) => (
+            <div className="agent-thread-state hidden items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground xl:flex">
+              <Activity className="size-4 text-primary" aria-hidden="true" />
+              <span>{graphStatusLabel}</span>
+              {stream.threadId && (
+                <span className="agent-thread-id font-mono">
+                  {stream.threadId.slice(0, 8)}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="agent-messages">
+            <div className="agent-message-list">
+              <div className="sr-only" role="status">
+                {currentAnswer ? "Agent response received." : ""}
+              </div>
+              {!hasMessages && !assistantRunning && (
+                <div className="agent-empty-state">
+                  <div className="agent-empty-icon">
+                    <MessageSquareText className="size-5" aria-hidden="true" />
+                  </div>
+                  <h2>Start with a customer question</h2>
+                  <p>
+                    Submit a request to create a LangGraph thread and inspect
+                    each step as the agent works.
+                  </p>
+                  <div className="agent-prompts">
+                    {starterPrompts.map((prompt) => (
                       <button
-                        key={item}
-                        onClick={() => setDraft(item)}
-                        className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-left text-sm text-slate-300 transition hover:-translate-y-0.5 hover:border-cyan-300/30 hover:bg-cyan-300/[0.05]"
+                        key={prompt}
+                        type="button"
+                        onClick={() => {
+                          setDraft(prompt)
+                          composer.current?.focus()
+                        }}
+                        className="agent-prompt"
                       >
-                        <MessageSquareText className="mb-7 size-4 text-cyan-300" />
-                        {item}
+                        <MessageSquareText
+                          className="size-4 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                        <span>{prompt}</span>
                       </button>
                     ))}
                   </div>
-                )}
-                {messages.map((message) => (
+                </div>
+              )}
+
+              {visibleMessages.map((message) => (
+                <MessageBubble key={message.id} message={message} />
+              ))}
+
+              {assistantRunning && streamedAssistantText ? (
+                <MessageBubble
+                  message={{
+                    id: `streaming-${runSequence}`,
+                    role: "assistant",
+                    content: streamedAssistantText,
+                  }}
+                />
+              ) : assistantRunning ? (
+                <div className="agent-message-row">
+                  <div className="agent-avatar agent-avatar--assistant">
+                    <Bot className="size-4" aria-hidden="true" />
+                  </div>
                   <div
-                    key={message.id}
-                    className={cn(
-                      "flex gap-3",
-                      message.role === "user" && "justify-end"
-                    )}
+                    className="agent-message agent-message--assistant"
+                    role="status"
                   >
-                    <div
-                      className={cn(
-                        "flex size-8 shrink-0 items-center justify-center rounded-full",
-                        message.role === "user"
-                          ? "order-2 bg-slate-700"
-                          : "bg-cyan-300/10 text-cyan-300"
-                      )}
-                    >
-                      {message.role === "user" ? (
-                        <User className="size-4" />
-                      ) : (
-                        <Bot className="size-4" />
-                      )}
-                    </div>
-                    <div
-                      className={cn(
-                        "max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-6",
-                        message.role === "user"
-                          ? "order-1 rounded-tr-sm bg-[#123442]"
-                          : "rounded-tl-sm border border-white/[0.07] bg-white/[0.04] text-slate-300"
-                      )}
-                    >
-                      {message.content}
-                    </div>
+                    <span className="agent-working-indicator">
+                      <LoaderCircle
+                        className="size-4 animate-spin text-primary"
+                        aria-hidden="true"
+                      />
+                      The agent is working through your request
+                    </span>
                   </div>
-                ))}
-                {assistantText && (
-                  <div className="flex gap-3">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-cyan-300/10 text-cyan-300">
-                      <Bot className="size-4" />
-                    </div>
-                    <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-white/[0.07] bg-white/[0.04] px-4 py-3 text-sm leading-6 text-slate-300">
-                      {stream.isLoading && !response && (
-                        <LoaderCircle className="mr-2 inline size-4 animate-spin text-cyan-300" />
-                      )}
-                      {assistantText}
-                      {response && (
-                        <button
-                          className="ml-3 text-slate-500 hover:text-white"
-                          onClick={() => {
-                            void navigator.clipboard?.writeText(response)
-                            setCopied(true)
-                            setTimeout(() => setCopied(false), 1200)
-                          }}
-                          aria-label="Copy response"
-                        >
-                          {copied ? (
-                            <Check className="inline size-3.5" />
-                          ) : (
-                            <Copy className="inline size-3.5" />
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {interrupt && (
+                </div>
+              ) : null}
+
+              {stream.interrupts.map((interrupt, index) => {
+                const interruptId = interrupt.id ?? `pending-${index}`
+                const detail =
+                  interrupt.value?.reason ??
+                  interrupt.value?.missingInformation?.join(", ") ??
+                  "The agent needs one more detail before it can continue."
+
+                return (
                   <form
-                    onSubmit={answerInterrupt}
-                    className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4"
+                    key={interruptId}
+                    onSubmit={(event) =>
+                      void answerInterrupt(event, interrupt.id)
+                    }
+                    className="agent-interrupt"
                   >
-                    <div className="flex gap-3">
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-300/10 text-amber-300">
-                        <CircleHelp className="size-4" />
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-sm font-medium text-amber-100">
-                          A little more information
-                        </p>
-                        <p className="mt-1 text-sm leading-6 text-amber-100/65">
-                          {interrupt.value.reason ??
-                            "Please provide the detail needed to continue."}
-                        </p>
-                        <div className="mt-3 flex gap-2">
-                          <div className="relative flex-1">
-                            <Mail className="absolute top-3 left-3 size-4 text-slate-500" />
-                            <input
-                              value={email}
-                              onChange={(event) => setEmail(event.target.value)}
-                              placeholder="Your email address"
-                              type="email"
-                              className="h-10 w-full rounded-lg border border-white/10 bg-[#071016] pr-3 pl-9 text-sm outline-none placeholder:text-slate-600 focus:ring-2 focus:ring-cyan-300/40"
-                              required
-                            />
-                          </div>
-                          <Button className="h-10 bg-amber-300 text-[#1b1607] hover:bg-amber-200">
-                            Continue <ArrowUp className="ml-2 size-4" />
-                          </Button>
-                        </div>
+                    <div className="agent-avatar agent-avatar--interrupt">
+                      <CircleHelp className="size-4" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h2>The agent needs more information</h2>
+                      <p>{detail}</p>
+                      <label
+                        className="sr-only"
+                        htmlFor={`interrupt-reply-${interruptId}`}
+                      >
+                        Reply to the agent
+                      </label>
+                      <div className="agent-interrupt-controls">
+                        <input
+                          id={`interrupt-reply-${interruptId}`}
+                          value={interruptReply}
+                          onChange={(event) =>
+                            setInterruptReply(event.target.value)
+                          }
+                          placeholder="Type your reply"
+                          autoComplete="off"
+                          required
+                        />
+                        <Button
+                          type="submit"
+                          className="agent-resume-button"
+                          disabled={!interruptReply.trim() || stream.isLoading}
+                        >
+                          Continue
+                          <ArrowUp className="size-4" aria-hidden="true" />
+                        </Button>
                       </div>
                     </div>
                   </form>
-                )}
-                {error && (
-                  <div className="flex items-center gap-3 rounded-xl border border-rose-300/20 bg-rose-300/[0.06] p-4 text-sm text-rose-200">
-                    <AlertCircle className="size-4 shrink-0" />
-                    {error}
-                    <button
-                      className="ml-auto"
-                      onClick={() => stream.stop({ cancel: false })}
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </div>
-                )}
-                <div ref={bottom} />
-              </div>
+                )
+              })}
+
+              {visibleError && (
+                <div className="agent-error" role="alert">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <p>{visibleError}</p>
+                  <button
+                    type="button"
+                    onClick={() => setActionError(null)}
+                    aria-label="Dismiss error message"
+                    className="agent-dismiss"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
+              <div ref={bottom} />
             </div>
-            <form
-              onSubmit={submit}
-              className="border-t border-white/[0.07] px-5 py-5 md:px-10"
-            >
-              <div className="mx-auto flex max-w-3xl items-end gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-2 focus-within:border-cyan-300/30">
-                <textarea
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault()
-                      void submit(event)
-                    }
-                  }}
-                  placeholder="Describe what you need help with…"
-                  rows={1}
-                  className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-3 py-3 text-sm outline-none placeholder:text-slate-600"
-                />
+          </div>
+
+          <form onSubmit={submit} className="agent-composer">
+            <div className="agent-composer-box">
+              <label className="sr-only" htmlFor="support-question">
+                Describe the customer’s question
+              </label>
+              <textarea
+                ref={composer}
+                id="support-question"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault()
+                    event.currentTarget.form?.requestSubmit()
+                  }
+                }}
+                placeholder="Describe the customer’s question…"
+                rows={1}
+                className="agent-composer-input"
+              />
+              {stream.isLoading ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="agent-stop-button"
+                  onClick={() => void stopRun()}
+                >
+                  <Pause className="size-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Stop run</span>
+                </Button>
+              ) : (
                 <Button
                   type="submit"
                   size="icon"
-                  disabled={!draft.trim() || stream.isLoading}
-                  className="size-11 rounded-xl bg-cyan-300 text-[#061016] hover:bg-cyan-200 disabled:bg-white/10 disabled:text-slate-600"
-                  aria-label="Send question"
+                  disabled={!draft.trim()}
+                  className="agent-send-button"
+                  aria-label="Submit customer question"
                 >
-                  <ArrowUp className="size-5" />
+                  <ArrowUp className="size-5" aria-hidden="true" />
                 </Button>
-              </div>
-              <p className="mx-auto mt-2 max-w-3xl text-[11px] text-slate-600">
-                AI-generated support can make mistakes. Never share passwords or
-                payment credentials.
-              </p>
-            </form>
-          </section>
-          <aside className="border-t border-white/[0.07] bg-black/10 lg:border-t-0 lg:border-l">
-            <div className="sticky top-0 p-5 md:p-6">
-              <div className="mb-7 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium tracking-[0.18em] text-slate-500 uppercase">
-                    Agent execution
-                  </p>
-                  <p className="mt-1 text-sm text-slate-300">
-                    Live graph telemetry
-                  </p>
+              )}
+            </div>
+            <p className="agent-composer-note">
+              Agent responses may be incomplete. Verify important account or
+              payment details.
+            </p>
+          </form>
+        </section>
+
+        <aside className="agent-inspector" aria-label="Agent inspector">
+          <div className="agent-inspector-heading">
+            <div>
+              <p className="agent-inspector-eyebrow">Run inspector</p>
+              <h2>{panel === "graph" ? "Agent execution" : "Agent state"}</h2>
+            </div>
+            <div className="agent-inspector-status">
+              {stream.isLoading ? (
+                <LoaderCircle
+                  className="size-4 animate-spin text-primary"
+                  aria-hidden="true"
+                />
+              ) : stream.interrupts.length ? (
+                <CircleHelp
+                  className="size-4 text-amber-500"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Activity className="size-4 text-muted-foreground" />
+              )}
+              <span>{graphStatusLabel}</span>
+            </div>
+          </div>
+
+          <div
+            className="agent-inspector-tabs"
+            role="tablist"
+            aria-label="Inspector view"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={panel === "graph"}
+              aria-controls="inspector-panel"
+              onClick={() => setPanel("graph")}
+              className="agent-tab"
+            >
+              <Workflow className="size-4" aria-hidden="true" />
+              Graph
+              {graph?.nodes.length ? (
+                <span className="agent-tab-count">{graph.nodes.length}</span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={panel === "state"}
+              aria-controls="inspector-panel"
+              onClick={() => setPanel("state")}
+              className="agent-tab"
+            >
+              <ChevronDown className="size-4" aria-hidden="true" />
+              State
+            </button>
+          </div>
+
+          <div
+            id="inspector-panel"
+            role="tabpanel"
+            className="agent-inspector-panel"
+          >
+            {panel === "graph" ? (
+              <div className="agent-graph-panel">
+                <div className="agent-panel-caption">
+                  <div>
+                    <h3>Workflow topology</h3>
+                    <p>
+                      {graphStatus === "ready"
+                        ? "Nodes and edges from the LangGraph assistant."
+                        : "Loading the graph definition from the server."}
+                    </p>
+                  </div>
+                  {graph?.nodes.length ? (
+                    <span className="agent-node-count">
+                      {completedNodes}/{graph.nodes.length} complete
+                    </span>
+                  ) : null}
                 </div>
-                <Activity className="size-4 text-cyan-300" />
+
+                {graphStatus === "loading" && (
+                  <div className="agent-inspector-message" role="status">
+                    <LoaderCircle
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                    Loading assistant graph
+                  </div>
+                )}
+                {graphStatus === "error" && (
+                  <div className="agent-inspector-error" role="alert">
+                    <AlertCircle
+                      className="size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p>Graph topology is unavailable</p>
+                      <span>{graphError}</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="agent-retry-graph"
+                        onClick={() => {
+                          setGraphError(null)
+                          setGraphStatus("loading")
+                          setGraphAttempt((current) => current + 1)
+                        }}
+                      >
+                        Retry graph discovery
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {graph && (
+                  <GraphCanvas graph={graph} statuses={visibleNodeStatuses} />
+                )}
+                {taskError && (
+                  <p className="agent-task-error" role="status">
+                    Task events are unavailable: {taskError}
+                  </p>
+                )}
+
+                <div className="agent-progress">
+                  <div className="agent-progress-label">
+                    <span>Run progress</span>
+                    <span>
+                      {stream.isLoading ? "In progress" : graphStatusLabel}
+                    </span>
+                  </div>
+                  <div
+                    className="agent-progress-track"
+                    role="progressbar"
+                    aria-label="Agent graph progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(graphProgress * 100)}
+                  >
+                    <div
+                      className="agent-progress-value"
+                      style={{
+                        transform: `scaleX(${graphProgress})`,
+                      }}
+                    />
+                  </div>
+                  <div className="agent-metrics">
+                    <Metric
+                      icon={<GitBranch className="size-3.5" />}
+                      label="Intent"
+                      value={
+                        state.intent
+                          ? (intents[state.intent] ?? state.intent)
+                          : "Waiting"
+                      }
+                    />
+                    <Metric
+                      icon={<Zap className="size-3.5" />}
+                      label="Confidence"
+                      value={
+                        state.confidence != null
+                          ? `${Math.round(state.confidence * 100)}%`
+                          : "—"
+                      }
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="mb-6 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
-                <div className="mb-3 flex items-center justify-between text-xs">
-                  <span className="text-slate-500">Run progress</span>
-                  <span className="font-mono text-cyan-300">
-                    {stream.isLoading
-                      ? "ACTIVE"
-                      : trace.length
-                        ? "READY"
-                        : "IDLE"}
+            ) : (
+              <div className="agent-state-panel">
+                <div className="agent-panel-caption">
+                  <div>
+                    <h3>Current state values</h3>
+                    <p>Full state snapshot returned by the support graph.</p>
+                  </div>
+                  <span className="agent-state-live">
+                    <span />
+                    Live
                   </span>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
-                  <div
-                    className="h-full rounded-full bg-cyan-300 transition-all"
-                    style={{
-                      width: `${stream.isLoading ? Math.max(progress, 12) : progress}%`,
-                    }}
-                  />
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <Metric
-                    icon={<GitBranch className="size-3.5" />}
-                    label="Intent"
-                    value={
-                      state.intent
-                        ? (intents[state.intent] ?? state.intent)
-                        : "Waiting"
-                    }
-                  />
-                  <Metric
-                    icon={<Zap className="size-3.5" />}
-                    label="Confidence"
-                    value={
-                      state.confidence != null
-                        ? `${Math.round(state.confidence * 100)}%`
-                        : "—"
-                    }
-                  />
-                </div>
+                <pre className="agent-state-json">
+                  <code>{JSON.stringify(state, null, 2) ?? "{}"}</code>
+                </pre>
               </div>
-              <div className="mb-7">
-                <p className="mb-3 text-xs font-medium tracking-[0.16em] text-slate-500 uppercase">
-                  Execution path
-                </p>
-                <div className="space-y-1">
-                  {!trace.length && (
-                    <div className="rounded-xl border border-dashed border-white/10 p-4 text-xs leading-5 text-slate-600">
-                      Your agent path will appear here once you send a question.
-                    </div>
-                  )}
-                  {trace.map((item) => (
-                    <div
-                      key={item.node}
-                      className="flex items-center gap-3 rounded-xl px-3 py-2.5"
-                    >
-                      <div
-                        className={cn(
-                          "flex size-6 shrink-0 items-center justify-center rounded-full border",
-                          item.complete
-                            ? "border-emerald-300/20 bg-emerald-300/10 text-emerald-300"
-                            : "border-cyan-300/40 bg-cyan-300/10 text-cyan-300"
-                        )}
-                      >
-                        {item.complete ? (
-                          <Check className="size-3" />
-                        ) : (
-                          <LoaderCircle className="size-3 animate-spin" />
-                        )}
-                      </div>
-                      <p className="min-w-0 flex-1 truncate text-xs text-slate-300">
-                        {item.label}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
-                <div className="mb-3 flex items-center gap-2 text-xs font-medium text-slate-300">
-                  <ShieldCheck className="size-4 text-emerald-300" />{" "}
-                  Privacy-first support
-                </div>
-                <p className="text-xs leading-5 text-slate-500">
-                  The trace shows progress only—internal instructions and
-                  private tool data stay hidden.
-                </p>
-              </div>
+            )}
+          </div>
+
+          <div className="agent-privacy-note">
+            <ShieldCheck
+              className="size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <div>
+              <p>State visibility</p>
+              <span>
+                The inspector shows every state value returned by the agent.
+                Review it before sharing this screen.
+              </span>
             </div>
-          </aside>
-        </div>
+          </div>
+
+          <div className="agent-server-url">
+            <span>Server</span>
+            <code>{apiUrl}</code>
+          </div>
+        </aside>
       </div>
     </main>
   )
 }
 
-function getTrace(state: SupportState): TraceItem[] {
-  const items: TraceItem[] = []
-  if (state.customerQuestion)
-    items.push({ node: "read", label: "Reading your question", complete: true })
-  if (state.intent)
-    items.push({
-      node: "analyze",
-      label: "Understanding intent",
-      complete: true,
-    })
-  if (state.needsClarification)
-    items.push({
-      node: "clarify",
-      label: "Requesting more detail",
-      complete: !state.response,
-    })
-  else if (state.intent)
-    items.push({
-      node: "route",
-      label: "Routing to support specialist",
-      complete: true,
-    })
-  if (state.response)
-    items.push({ node: "response", label: "Writing response", complete: true })
-  else if (state.intent && !state.needsClarification)
-    items.push({ node: "response", label: "Writing response", complete: false })
-  return items
+function MessageBubble({ message }: { message: Message }) {
+  const isUser = message.role === "user"
+
+  return (
+    <div
+      className={cn("agent-message-row", isUser && "agent-message-row--user")}
+    >
+      <div
+        className={cn(
+          "agent-avatar",
+          isUser ? "agent-avatar--user" : "agent-avatar--assistant"
+        )}
+      >
+        {isUser ? (
+          <User className="size-4" aria-hidden="true" />
+        ) : (
+          <Bot className="size-4" aria-hidden="true" />
+        )}
+      </div>
+      <div
+        className={cn(
+          "agent-message",
+          isUser ? "agent-message--user" : "agent-message--assistant"
+        )}
+      >
+        <p>{message.content}</p>
+      </div>
+    </div>
+  )
 }
+
 function Metric({
   icon,
   label,
@@ -486,12 +904,12 @@ function Metric({
   value: string
 }) {
   return (
-    <div className="rounded-xl bg-black/10 p-2.5">
-      <div className="mb-1 flex items-center gap-1.5 text-[10px] tracking-wider text-slate-600 uppercase">
+    <div className="agent-metric">
+      <div>
         {icon}
-        {label}
+        <span>{label}</span>
       </div>
-      <p className="truncate text-xs text-slate-300">{value}</p>
+      <p title={value}>{value}</p>
     </div>
   )
 }

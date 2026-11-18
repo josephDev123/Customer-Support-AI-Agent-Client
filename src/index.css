@@ -1,133 +1,1103 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/ibm-plex-sans";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Inter Variable', sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  --font-heading: var(--font-sans);
+  --font-sans: "IBM Plex Sans Variable", sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+  --background: oklch(0.975 0.012 155);
+  --foreground: oklch(0.2 0.02 170);
+  --card: oklch(0.995 0.006 155);
+  --card-foreground: oklch(0.2 0.02 170);
+  --popover: oklch(0.995 0.006 155);
+  --popover-foreground: oklch(0.2 0.02 170);
+  --primary: oklch(0.42 0.105 166);
+  --primary-foreground: oklch(0.99 0.004 155);
+  --secondary: oklch(0.94 0.016 155);
+  --secondary-foreground: oklch(0.25 0.025 170);
+  --muted: oklch(0.94 0.012 155);
+  --muted-foreground: oklch(0.48 0.02 170);
+  --accent: oklch(0.93 0.025 155);
+  --accent-foreground: oklch(0.24 0.03 170);
+  --destructive: oklch(0.53 0.19 25);
+  --border: oklch(0.88 0.015 160);
+  --input: oklch(0.88 0.015 160);
+  --ring: oklch(0.49 0.11 166);
+  --chart-1: oklch(0.52 0.12 166);
+  --chart-2: oklch(0.63 0.1 145);
+  --chart-3: oklch(0.58 0.11 75);
+  --chart-4: oklch(0.57 0.1 210);
+  --chart-5: oklch(0.48 0.08 30);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.96 0.012 155);
+  --sidebar-foreground: oklch(0.2 0.02 170);
+  --sidebar-primary: oklch(0.42 0.105 166);
+  --sidebar-primary-foreground: oklch(0.99 0.004 155);
+  --sidebar-accent: oklch(0.93 0.025 155);
+  --sidebar-accent-foreground: oklch(0.24 0.03 170);
+  --sidebar-border: oklch(0.88 0.015 160);
+  --sidebar-ring: oklch(0.49 0.11 166);
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+  --background: oklch(0.16 0.018 175);
+  --foreground: oklch(0.94 0.012 160);
+  --card: oklch(0.19 0.02 175);
+  --card-foreground: oklch(0.94 0.012 160);
+  --popover: oklch(0.19 0.02 175);
+  --popover-foreground: oklch(0.94 0.012 160);
+  --primary: oklch(0.72 0.12 164);
+  --primary-foreground: oklch(0.17 0.02 175);
+  --secondary: oklch(0.24 0.02 175);
+  --secondary-foreground: oklch(0.9 0.012 160);
+  --muted: oklch(0.24 0.02 175);
+  --muted-foreground: oklch(0.68 0.018 170);
+  --accent: oklch(0.27 0.025 175);
+  --accent-foreground: oklch(0.92 0.012 160);
+  --destructive: oklch(0.68 0.17 25);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.72 0.12 164);
+  --chart-1: oklch(0.72 0.12 164);
+  --chart-2: oklch(0.77 0.1 145);
+  --chart-3: oklch(0.78 0.1 75);
+  --chart-4: oklch(0.72 0.1 210);
+  --chart-5: oklch(0.72 0.09 30);
+  --sidebar: oklch(0.18 0.02 175);
+  --sidebar-foreground: oklch(0.94 0.012 160);
+  --sidebar-primary: oklch(0.72 0.12 164);
+  --sidebar-primary-foreground: oklch(0.17 0.02 175);
+  --sidebar-accent: oklch(0.27 0.025 175);
+  --sidebar-accent-foreground: oklch(0.92 0.012 160);
+  --sidebar-border: oklch(1 0 0 / 11%);
+  --sidebar-ring: oklch(0.72 0.12 164);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
   body {
     @apply bg-background text-foreground;
-    }
-  button:not(:disabled), [role="button"]:not(:disabled) {
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
     cursor: pointer;
-    }
+  }
   html {
     @apply font-sans;
-    }
+  }
+}
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.agent-app {
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  padding-top: 72px;
+}
+
+.agent-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  flex: none;
+  background: var(--background);
+}
+
+.agent-mark {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.agent-layout {
+  display: grid;
+  width: min(100%, 1600px);
+  min-height: calc(100svh - 72px);
+  flex: 1;
+  grid-template-columns: minmax(0, 1.3fr) minmax(360px, 0.9fr);
+  margin-inline: auto;
+}
+
+.agent-conversation {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+}
+
+.agent-conversation-heading {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid var(--border);
+  padding: 28px clamp(20px, 4vw, 56px);
+}
+
+.agent-thread-state {
+  flex: none;
+}
+
+.agent-thread-id {
+  border-left: 1px solid var(--border);
+  padding-left: 10px;
+}
+
+.agent-messages {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 30px clamp(20px, 4vw, 56px);
+  overscroll-behavior: contain;
+}
+
+.agent-message-list {
+  display: flex;
+  width: min(100%, 820px);
+  min-height: 100%;
+  flex-direction: column;
+  gap: 18px;
+  margin-inline: auto;
+}
+
+.agent-empty-state {
+  display: flex;
+  width: min(100%, 620px);
+  flex: 1;
+  flex-direction: column;
+  align-self: center;
+  justify-content: center;
+  padding-block: 36px;
+}
+
+.agent-empty-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--primary);
+}
+
+.agent-empty-state h2 {
+  margin-top: 20px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.agent-empty-state > p {
+  max-width: 480px;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.agent-prompts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.agent-prompt {
+  display: flex;
+  min-height: 74px;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 13px;
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    transform 150ms var(--ease-out);
+}
+
+.agent-prompt:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.agent-message-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  animation: agent-message-arrive 180ms var(--ease-out) both;
+}
+
+.agent-message-row--user {
+  flex-direction: row-reverse;
+}
+
+.agent-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.agent-avatar--assistant {
+  background: color-mix(in oklch, var(--primary) 14%, var(--card));
+  color: var(--primary);
+}
+
+.agent-avatar--user {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+.agent-avatar--interrupt {
+  background: color-mix(in oklch, oklch(0.74 0.12 76) 18%, var(--card));
+  color: oklch(0.63 0.13 68);
+}
+
+.dark .agent-avatar--interrupt {
+  color: oklch(0.82 0.12 78);
+}
+
+.agent-message {
+  max-width: min(82%, 660px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 15px;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.agent-message--assistant {
+  border-top-left-radius: 5px;
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.agent-message--user {
+  border-color: color-mix(in oklch, var(--primary) 26%, var(--border));
+  border-top-right-radius: 5px;
+  background: color-mix(in oklch, var(--primary) 11%, var(--card));
+}
+
+.agent-working-indicator {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted-foreground);
+}
+
+.agent-interrupt {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid color-mix(in oklch, oklch(0.74 0.12 76) 38%, var(--border));
+  border-radius: 16px;
+  background: color-mix(in oklch, oklch(0.74 0.12 76) 7%, var(--card));
+  padding: 16px;
+  animation: agent-message-arrive 180ms var(--ease-out) both;
+}
+
+.agent-interrupt h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.agent-interrupt p {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.agent-interrupt-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.agent-interrupt-controls input {
+  min-width: 0;
+  min-height: 42px;
+  flex: 1;
+  border: 1px solid var(--input);
+  border-radius: 9px;
+  background: var(--background);
+  padding: 0 12px;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+}
+
+.agent-interrupt-controls input:focus-visible,
+.agent-composer-box:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.agent-resume-button {
+  min-height: 42px;
+  gap: 8px;
+  background: oklch(0.48 0.105 70);
+  color: oklch(0.99 0.01 90);
+}
+
+.agent-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid color-mix(in oklch, var(--destructive) 38%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in oklch, var(--destructive) 8%, var(--card));
+  padding: 13px;
+  color: var(--destructive);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.agent-error p {
+  min-width: 0;
+  flex: 1;
+}
+
+.agent-dismiss {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border-radius: 7px;
+}
+
+.agent-dismiss:hover {
+  background: color-mix(in oklch, var(--destructive) 12%, transparent);
+}
+
+.agent-composer {
+  flex: none;
+  border-top: 1px solid var(--border);
+  padding: 16px clamp(20px, 4vw, 56px) 13px;
+}
+
+.agent-composer-box {
+  display: flex;
+  width: min(100%, 820px);
+  min-height: 58px;
+  align-items: flex-end;
+  gap: 10px;
+  margin-inline: auto;
+  border: 1px solid var(--input);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 8px;
+  transition: border-color 150ms ease;
+}
+
+.agent-composer-box:focus-within {
+  border-color: var(--ring);
+}
+
+.agent-composer-input {
+  max-height: 128px;
+  min-height: 40px;
+  flex: 1;
+  resize: none;
+  background: transparent;
+  padding: 10px 10px;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.agent-composer-input::placeholder,
+.agent-interrupt-controls input::placeholder {
+  color: var(--muted-foreground);
+  opacity: 0.8;
+}
+
+.agent-send-button {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.agent-send-button:hover {
+  background: color-mix(in oklch, var(--primary), var(--foreground) 10%);
+}
+
+.agent-stop-button {
+  min-height: 42px;
+  gap: 7px;
+}
+
+.agent-composer-note {
+  width: min(100%, 820px);
+  margin: 8px auto 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.agent-inspector {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  background: color-mix(in oklch, var(--card) 62%, var(--background));
+  padding: 22px;
+}
+
+.agent-inspector-heading,
+.agent-inspector-status,
+.agent-panel-caption,
+.agent-progress-label,
+.agent-server-url {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agent-inspector-heading {
+  flex: none;
+  margin-bottom: 18px;
+}
+
+.agent-inspector-eyebrow {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.agent-inspector-heading h2 {
+  margin-top: 3px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.agent-inspector-status {
+  justify-content: flex-start;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.agent-inspector-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.agent-tab {
+  position: relative;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 2px solid transparent;
+  padding: 0 10px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease;
+}
+
+.agent-tab[aria-selected="true"] {
+  border-bottom-color: var(--primary);
+  color: var(--foreground);
+}
+
+.agent-tab:focus-visible,
+.agent-icon-button:focus-visible,
+.agent-new-button:focus-visible,
+.agent-stop-button:focus-visible,
+.agent-resume-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.agent-tab-count {
+  display: grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-inspector-panel {
+  min-height: 0;
+  flex: 1;
+}
+
+.agent-graph-panel,
+.agent-state-panel {
+  padding-top: 18px;
+}
+
+.agent-panel-caption {
+  align-items: flex-start;
+  margin-bottom: 13px;
+}
+
+.agent-panel-caption h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.agent-panel-caption p {
+  margin-top: 3px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.agent-node-count,
+.agent-state-live {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  padding: 5px 8px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-state-live > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.graph-scroll {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px),
+    var(--background);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+}
+
+.graph-canvas {
+  display: block;
+  min-width: 100%;
+  max-width: none;
+  min-height: 160px;
+}
+
+.graph-edge {
+  fill: none;
+  stroke: color-mix(in oklch, var(--muted-foreground) 48%, transparent);
+  stroke-width: 1.5px;
+  transition: stroke 180ms ease;
+}
+
+.graph-arrowhead {
+  fill: color-mix(in oklch, var(--muted-foreground) 65%, transparent);
+}
+
+.graph-edge-label {
+  fill: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  text-anchor: middle;
+}
+
+.graph-node rect {
+  fill: var(--card);
+  stroke: var(--border);
+  stroke-width: 1px;
+  transition:
+    fill 180ms ease,
+    stroke 180ms ease;
+}
+
+.graph-node--running rect {
+  fill: color-mix(in oklch, var(--primary) 12%, var(--card));
+  stroke: var(--primary);
+}
+
+.graph-node--complete rect {
+  stroke: color-mix(in oklch, var(--primary) 55%, var(--border));
+}
+
+.graph-node--interrupted rect {
+  fill: color-mix(in oklch, oklch(0.74 0.12 76) 9%, var(--card));
+  stroke: oklch(0.68 0.12 72);
+}
+
+.graph-node--error rect {
+  fill: color-mix(in oklch, var(--destructive) 8%, var(--card));
+  stroke: var(--destructive);
+}
+
+.graph-node-content {
+  display: flex;
+  height: 52px;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+.graph-node-icon {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  place-items: center;
+  color: var(--muted-foreground);
+}
+
+.graph-node-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.graph-node--running .graph-node-icon,
+.graph-node--complete .graph-node-icon {
+  color: var(--primary);
+}
+
+.graph-node--interrupted .graph-node-icon {
+  color: oklch(0.65 0.12 70);
+}
+
+.graph-node--error .graph-node-icon {
+  color: var(--destructive);
+}
+
+.graph-node-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graph-node-status {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+
+.agent-inspector-message,
+.agent-inspector-error {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  padding: 12px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.agent-inspector-error {
+  align-items: flex-start;
+  border-color: color-mix(in oklch, var(--destructive) 36%, var(--border));
+  color: var(--destructive);
+}
+
+.agent-inspector-error p {
+  font-weight: 600;
+}
+
+.agent-inspector-error span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.agent-retry-graph {
+  margin-top: 10px;
+}
+
+.agent-graph-empty {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 18px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.agent-task-error {
+  margin-top: 8px;
+  color: var(--destructive);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.agent-progress {
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 13px;
+}
+
+.agent-progress-label {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.agent-progress-label > :last-child {
+  color: var(--foreground);
+}
+
+.agent-progress-track {
+  height: 5px;
+  overflow: hidden;
+  margin-top: 11px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.agent-progress-value {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transform-origin: left center;
+  transition: transform 180ms var(--ease-out);
+}
+
+.agent-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.agent-metric {
+  min-width: 0;
+  border-radius: 9px;
+  background: color-mix(in oklch, var(--background) 78%, transparent);
+  padding: 9px;
+}
+
+.agent-metric > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.agent-metric p {
+  overflow: hidden;
+  margin-top: 5px;
+  color: var(--foreground);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-state-json {
+  max-height: min(50vh, 500px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  padding: 14px;
+  color: var(--foreground);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  tab-size: 2;
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-privacy-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  padding: 16px 2px 10px;
+}
+
+.agent-privacy-note p {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.agent-privacy-note span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.agent-server-url {
+  justify-content: flex-start;
+  gap: 8px;
+  padding-top: 10px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.agent-server-url code {
+  overflow: hidden;
+  color: var(--foreground);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-connection {
+  color: var(--muted-foreground);
+}
+
+.agent-connection--ready .agent-connection-dot {
+  background: var(--primary);
+}
+
+.agent-connection--error .agent-connection-dot {
+  background: var(--destructive);
+}
+
+.agent-connection--pending .agent-connection-dot {
+  background: oklch(0.72 0.11 76);
+}
+
+.agent-connection-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+@keyframes agent-message-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .agent-prompt:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in oklch, var(--primary) 48%, var(--border));
+    background: color-mix(in oklch, var(--primary) 5%, var(--card));
+  }
+}
+
+@media (max-width: 1100px) {
+  .agent-app {
+    height: auto;
+    min-height: 100svh;
+    overflow: visible;
+  }
+
+  .agent-layout {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .agent-conversation {
+    height: min(780px, calc(100svh - 72px));
+    min-height: 560px;
+    border-right: 0;
+  }
+
+  .agent-inspector {
+    min-height: 490px;
+    border-top: 1px solid var(--border);
+  }
+
+  .agent-privacy-note {
+    margin-top: 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  .agent-app {
+    padding-top: 64px;
+  }
+
+  .agent-header {
+    height: 64px;
+    padding-inline: 14px;
+  }
+
+  .agent-layout {
+    min-height: calc(100svh - 64px);
+  }
+
+  .agent-conversation {
+    height: calc(100svh - 64px);
+    min-height: 560px;
+  }
+
+  .agent-conversation-heading {
+    align-items: flex-start;
+    padding: 20px 18px;
+  }
+
+  .agent-conversation-heading h1 {
+    font-size: 25px;
+  }
+
+  .agent-messages {
+    padding: 20px 16px;
+  }
+
+  .agent-message-list {
+    gap: 14px;
+  }
+
+  .agent-prompts {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 20px;
+  }
+
+  .agent-prompt {
+    min-height: 48px;
+    align-items: center;
+    padding: 11px 12px;
+  }
+
+  .agent-empty-state {
+    padding-block: 20px;
+  }
+
+  .agent-message {
+    max-width: calc(100% - 44px);
+  }
+
+  .agent-interrupt {
+    padding: 13px;
+  }
+
+  .agent-interrupt-controls {
+    flex-direction: column;
+  }
+
+  .agent-resume-button {
+    width: 100%;
+  }
+
+  .agent-composer {
+    padding: 12px 14px 10px;
+  }
+
+  .agent-composer-box {
+    min-height: 54px;
+  }
+
+  .agent-inspector {
+    padding: 18px 14px;
+  }
+
+  .agent-state-json {
+    max-height: 55vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-message-row,
+  .agent-interrupt {
+    animation: none;
+  }
+
+  .agent-prompt,
+  .agent-tab,
+  .agent-progress-value,
+  .graph-node rect,
+  .graph-edge {
+    transition-duration: 0.01ms;
+  }
 }

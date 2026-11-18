@@ -26,7 +26,8 @@ npm run dev
 
 The Vite development server will print the local frontend URL in the terminal.
 
-Configure the LangGraph server URL in `.env`:
+Configure the LangGraph server URL in `.env` (the same value is provided in
+`.env.sample`):
 
 ```env
 VITE_LANGGRAPH_API_URL=http://localhost:2024
@@ -34,18 +35,27 @@ VITE_LANGGRAPH_API_URL=http://localhost:2024
 
 Restart Vite after changing environment variables.
 
-The default backend integration expects the LangGraph server at `http://localhost:2024` with assistant ID `agent`. The frontend connects through `useStream` and does not call the NestJS REST endpoint directly.
+The default integration expects the LangGraph development server at
+`http://localhost:2024` with assistant ID `agent`. The client uses
+`@langchain/react`'s `useStream` hook for conversation runs, streamed values,
+interrupt responses, and run cancellation. It uses the SDK client exposed by
+the hook to discover the assistant graph and subscribes to task events for live
+node status; it does not call the separate customer-support REST API.
+
+The **Graph** inspector shows the server's nodes and edges. The **State**
+inspector shows the complete state snapshot returned by the graph, which may
+include customer data. Interrupt replies resume the current thread in place.
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the Vite development server. |
-| `npm run build` | Type-check and create the production bundle. |
+| Command             | Purpose                                       |
+| ------------------- | --------------------------------------------- |
+| `npm run dev`       | Start the Vite development server.            |
+| `npm run build`     | Type-check and create the production bundle.  |
 | `npm run typecheck` | Run TypeScript checks without emitting files. |
-| `npm run lint` | Run ESLint. |
-| `npm run format` | Format TypeScript and TSX files. |
-| `npm run preview` | Preview the production build locally. |
+| `npm run lint`      | Run ESLint.                                   |
+| `npm run format`    | Format TypeScript and TSX files.              |
+| `npm run preview`   | Preview the production build locally.         |
 
 ## Frontend Structure
 
@@ -58,7 +68,10 @@ src/
 └── main.tsx             React bootstrap
 ```
 
-The agent page uses `useStream` for submission, streamed values, loading/error state, thread lifecycle, and interrupt responses. Keep graph-specific state types and customer-safe progress mapping close to `src/features/agent` so new agent nodes can be represented without coupling them to the application shell.
+The agent page uses `useStream` for submission, streamed values, loading/error
+state, thread lifecycle, and interrupt responses. Graph topology and task
+subscriptions live alongside the agent feature so new nodes are discovered
+from the server rather than added to a hard-coded UI trace.
 
 ## Troubleshooting
 
