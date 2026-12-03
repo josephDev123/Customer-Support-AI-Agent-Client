@@ -121,6 +121,12 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+  }
   body {
     @apply bg-background text-foreground;
   }
@@ -139,9 +145,11 @@
 
 .agent-app {
   display: flex;
-  min-height: 100svh;
+  height: 100svh;
+  max-height: 100svh;
   flex-direction: column;
   padding-top: 72px;
+  overflow: hidden;
 }
 
 .agent-header {
@@ -160,18 +168,24 @@
 .agent-layout {
   display: grid;
   width: min(100%, 1600px);
-  min-height: calc(100svh - 72px);
+  height: calc(100svh - 72px);
+  max-height: calc(100svh - 72px);
+  min-height: 0;
   flex: 1;
   grid-template-columns: minmax(0, 1.3fr) minmax(360px, 0.9fr);
   margin-inline: auto;
+  overflow: hidden;
 }
 
 .agent-conversation {
   display: flex;
   min-width: 0;
   min-height: 0;
+  height: 100%;
+  max-height: 100%;
   flex-direction: column;
   border-right: 1px solid var(--border);
+  overflow: hidden;
 }
 
 .agent-conversation-heading {
@@ -196,7 +210,8 @@
 .agent-messages {
   min-height: 0;
   flex: 1;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 30px clamp(20px, 4vw, 56px);
   overscroll-behavior: contain;
 }
@@ -503,9 +518,13 @@
 .agent-inspector {
   display: flex;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
   flex-direction: column;
   background: color-mix(in oklch, var(--card) 62%, var(--background));
   padding: 22px;
+  overflow: hidden;
 }
 
 .agent-inspector-heading,
@@ -593,6 +612,8 @@
 .agent-inspector-panel {
   min-height: 0;
   flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .agent-graph-panel,
@@ -640,7 +661,10 @@
 }
 
 .graph-scroll {
+  height: 320px;
+  max-height: min(38vh, 340px);
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-radius: 13px;
   background:
@@ -878,7 +902,7 @@
 }
 
 .agent-state-json {
-  max-height: min(50vh, 500px);
+  max-height: min(45vh, 400px);
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -974,27 +998,34 @@
   }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 860px) {
   .agent-app {
     height: auto;
     min-height: 100svh;
-    overflow: visible;
+    max-height: none;
+    overflow-y: auto;
   }
 
   .agent-layout {
     display: flex;
     flex-direction: column;
+    height: auto;
+    max-height: none;
+    overflow: visible;
   }
 
   .agent-conversation {
     height: min(780px, calc(100svh - 72px));
-    min-height: 560px;
+    min-height: 520px;
     border-right: 0;
   }
 
   .agent-inspector {
-    min-height: 490px;
+    height: auto;
+    max-height: none;
+    min-height: 460px;
     border-top: 1px solid var(--border);
+    overflow: visible;
   }
 
   .agent-privacy-note {

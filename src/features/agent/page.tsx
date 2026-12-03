@@ -6,7 +6,6 @@ import {
   useState,
 } from "react"
 import { useStream } from "@langchain/react"
-import type { BaseMessage } from "@langchain/core/messages"
 import {
   Activity,
   AlertCircle,
@@ -23,7 +22,6 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
-  User,
   Workflow,
   X,
   Zap,
@@ -34,70 +32,29 @@ import {
   GraphCanvas,
   type NodeStatus,
 } from "@/features/agent/components/graph-canvas"
+import { MessageBubble } from "@/features/agent/components/message-bubble"
+import { loadAgentGraph, getTaskStatus } from "@/features/agent/api/agent-api"
+import {
+  AGENT_ASSISTANT_ID,
+  intents,
+  starterPrompts,
+} from "@/features/agent/data/agent-data"
+import type {
+  Message,
+  Panel,
+  SupportInterrupt,
+  SupportState,
+} from "@/features/agent/types"
 import { cn } from "@/lib/utils"
-
-type SupportState = {
-  customerQuestion?: string
-  customerMail?: string
-  intent?: string
-  confidence?: number
-  needsClarification?: boolean
-  missingInformation?: string[]
-  response?: string
-  [key: string]: unknown
-}
-
-type SupportInterrupt = {
-  reason?: string
-  missingInformation?: string[]
-}
-
-type Message = {
-  id: string
-  role: "user" | "assistant"
-  content: string
-}
 
 type AgentSessionProps = {
   onNewConversation: () => void
 }
 
-type Panel = "graph" | "state"
-
-const intents: Record<string, string> = {
-  faq: "General question",
-  order_status: "Order status",
-  refund: "Refund",
-  payment: "Payment",
-  account: "Account",
-  complaint: "Complaint",
-  bug_report: "Product issue",
-  feature_request: "Feature request",
-  human_agent: "Human support",
-  unknown: "Unclassified",
-}
-
-const starterPrompts = [
-  "Where is my order?",
-  "What is your refund policy?",
-  "I was charged twice for my subscription.",
-]
-
 function describeError(error: unknown, fallback: string) {
   if (error instanceof Error && error.message) return error.message
   if (typeof error === "string" && error) return error
   return fallback
-}
-
-function getMessageText(message: BaseMessage) {
-  if (typeof message.content === "string") return message.content
-  if (!Array.isArray(message.content)) return ""
-
-  return message.content
-    .map((block) =>
-      isRecord(block) && typeof block.text === "string" ? block.text : ""
-    )
-    .join("")
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -118,7 +75,7 @@ export default function AgentPage() {
 function AgentSession({ onNewConversation }: AgentSessionProps) {
   const { theme, setTheme } = useTheme()
   const stream = useStream<SupportState, SupportInterrupt>({
-    assistantId: "agent",
+    assistantId: AGENT_ASSISTANT_ID,
     apiUrl: import.meta.env.VITE_LANGGRAPH_API_URL ?? "http://localhost:2024",
   })
 
@@ -140,21 +97,16 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
   const [panel, setPanel] = useState<Panel>("graph")
   const [activeQuestion, setActiveQuestion] = useState("")
   const [runSequence, setRunSequence] = useState(0)
-  const [streamMessageStart, setStreamMessageStart] = useState(0)
   const [interruptReply, setInterruptReply] = useState("")
 
-  const bottom = useRef<HTMLDivElement>(null)
+  const messagesViewport = useRef<HTMLDivElement>(null)
+  const shouldFollowMessages = useRef(true)
   const composer = useRef<HTMLTextAreaElement>(null)
   const state = stream.values
   const response = state.response?.trim()
-  const streamedAssistantText = stream.messages
-    .slice(streamMessageStart)
-    .filter((message) => message.getType() === "ai")
-    .map(getMessageText)
-    .filter(Boolean)
-    .at(-1)
   const apiUrl =
     import.meta.env.VITE_LANGGRAPH_API_URL ?? "http://localhost:2024"
+
   const completedNodes =
     graph?.nodes.filter(
       (node) =>
@@ -174,13 +126,19 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
           ])
         )
       : nodeStatuses
+  const isQuestionMatch =
+    Boolean(activeQuestion) &&
+    Boolean(state.customerQuestion) &&
+    (state.customerQuestion === activeQuestion ||
+      state.customerQuestion?.includes(activeQuestion) ||
+      activeQuestion.includes(state.customerQuestion || ""))
   const currentAnswer =
     runSequence > 0 &&
     !stream.isLoading &&
     !stream.interrupts.length &&
     !stream.error &&
     response &&
-    state.customerQuestion === activeQuestion
+    isQuestionMatch
       ? {
           id: `assistant-${runSequence}`,
           role: "assistant" as const,
@@ -201,16 +159,27 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
         : graphStatus === "ready"
           ? "Ready"
           : "Connecting"
-  const scrollToBottom = () =>
-    requestAnimationFrame(() =>
-      bottom.current?.scrollIntoView({ behavior: "smooth" })
-    )
+  const scrollMessagesToBottom = () => {
+    requestAnimationFrame(() => {
+      const viewport = messagesViewport.current
+      if (!viewport) return
+      viewport.scrollTop = viewport.scrollHeight
+    })
+  }
+
+  const handleMessagesScroll = () => {
+    const viewport = messagesViewport.current
+    if (!viewport) return
+
+    const distanceFromBottom =
+      viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight
+    shouldFollowMessages.current = distanceFromBottom < 96
+  }
 
   useEffect(() => {
     const controller = new AbortController()
 
-    stream.client.assistants
-      .getGraph(stream.assistantId, { signal: controller.signal })
+    loadAgentGraph(stream.client, stream.assistantId, controller.signal)
       .then((result) => {
         setGraph(result)
         setGraphStatus("ready")
@@ -248,14 +217,7 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
         if (!isRecord(task) || typeof task.name !== "string") continue
         const taskName = task.name
 
-        const status: NodeStatus =
-          "error" in task
-            ? "error"
-            : "result" in task
-              ? "complete"
-              : "input" in task
-                ? "running"
-                : "waiting"
+        const status: NodeStatus = getTaskStatus(task)
 
         setNodeStatuses((current) => ({ ...current, [taskName]: status }))
       }
@@ -283,7 +245,7 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
     setActionError(null)
     setTaskError(null)
     setNodeStatuses({})
-    setStreamMessageStart(stream.messages.length)
+    shouldFollowMessages.current = true
     setActiveQuestion(question)
     setRunSequence((current) => current + 1)
     const previousAnswer =
@@ -311,7 +273,7 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
           },
         }
       )
-      scrollToBottom()
+      scrollMessagesToBottom()
     } catch (error) {
       setActionError(
         describeError(error, "The question could not be sent to the agent.")
@@ -328,10 +290,30 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
     if (!answer || stream.isLoading) return
 
     setActionError(null)
+    const updatedQuestion = `${state.customerQuestion ?? activeQuestion}\n\nAdditional information: ${answer}`
+    setActiveQuestion(updatedQuestion)
+
     try {
-      await stream.respond(answer, interruptId ? { interruptId } : undefined)
+      await stream.respond(answer, {
+        ...(interruptId ? { interruptId } : {}),
+        update: {
+          customerQuestion: updatedQuestion,
+          needsClarification: false,
+          missingInformation: [],
+        },
+      })
       setInterruptReply("")
-      scrollToBottom()
+      setMessages((current) => [
+        ...current,
+        {
+          id: `user-clarification-${Date.now()}`,
+          role: "user",
+          content: answer,
+        },
+      ])
+      setNodeStatuses({})
+      shouldFollowMessages.current = true
+      scrollMessagesToBottom()
     } catch (error) {
       setActionError(
         describeError(error, "The agent could not resume with that reply.")
@@ -372,8 +354,13 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
   const assistantRunning = stream.isLoading && !stream.interrupts.length
   const hasMessages = messages.length > 0
 
+  useEffect(() => {
+    if (!assistantRunning || !shouldFollowMessages.current) return
+    scrollMessagesToBottom()
+  }, [assistantRunning])
+
   return (
-    <main className="agent-app min-h-svh bg-background text-foreground">
+    <main className="agent-app h-svh max-h-svh overflow-hidden bg-background text-foreground">
       <header className="agent-header flex h-[72px] items-center justify-between border-b border-border px-4 sm:px-6 xl:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <div className="agent-mark flex size-10 shrink-0 items-center justify-center rounded-xl">
@@ -465,7 +452,11 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
             </div>
           </div>
 
-          <div className="agent-messages">
+          <div
+            ref={messagesViewport}
+            onScroll={handleMessagesScroll}
+            className="agent-messages"
+          >
             <div className="agent-message-list">
               <div className="sr-only" role="status">
                 {currentAnswer ? "Agent response received." : ""}
@@ -506,15 +497,7 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
                 <MessageBubble key={message.id} message={message} />
               ))}
 
-              {assistantRunning && streamedAssistantText ? (
-                <MessageBubble
-                  message={{
-                    id: `streaming-${runSequence}`,
-                    role: "assistant",
-                    content: streamedAssistantText,
-                  }}
-                />
-              ) : assistantRunning ? (
+              {assistantRunning ? (
                 <div className="agent-message-row">
                   <div className="agent-avatar agent-avatar--assistant">
                     <Bot className="size-4" aria-hidden="true" />
@@ -600,8 +583,6 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
                   </button>
                 </div>
               )}
-
-              <div ref={bottom} />
             </div>
           </div>
 
@@ -860,37 +841,6 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
         </aside>
       </div>
     </main>
-  )
-}
-
-function MessageBubble({ message }: { message: Message }) {
-  const isUser = message.role === "user"
-
-  return (
-    <div
-      className={cn("agent-message-row", isUser && "agent-message-row--user")}
-    >
-      <div
-        className={cn(
-          "agent-avatar",
-          isUser ? "agent-avatar--user" : "agent-avatar--assistant"
-        )}
-      >
-        {isUser ? (
-          <User className="size-4" aria-hidden="true" />
-        ) : (
-          <Bot className="size-4" aria-hidden="true" />
-        )}
-      </div>
-      <div
-        className={cn(
-          "agent-message",
-          isUser ? "agent-message--user" : "agent-message--assistant"
-        )}
-      >
-        <p>{message.content}</p>
-      </div>
-    </div>
   )
 }
 

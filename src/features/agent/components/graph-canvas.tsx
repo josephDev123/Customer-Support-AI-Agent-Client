@@ -1,5 +1,6 @@
 import type { AssistantGraph } from "@langchain/langgraph-sdk"
 import { Check, Circle, CircleAlert, LoaderCircle, Pause } from "lucide-react"
+import { useGraphPan } from "../hooks/use-graph-pan"
 
 export type NodeStatus =
   "waiting" | "running" | "complete" | "interrupted" | "error"
@@ -102,6 +103,8 @@ function getLayout(graph: AssistantGraph) {
 }
 
 export function GraphCanvas({ graph, statuses }: GraphCanvasProps) {
+  const { viewport, isDragging, handlers } = useGraphPan()
+
   if (!graph.nodes.length) {
     return (
       <div className="agent-graph-empty">
@@ -119,7 +122,18 @@ export function GraphCanvas({ graph, statuses }: GraphCanvasProps) {
   }))
 
   return (
-    <div className="graph-scroll">
+    <div
+      ref={viewport}
+      className="graph-scroll"
+      onPointerDown={handlers.onPointerDown}
+      onPointerMove={handlers.onPointerMove}
+      onPointerUp={handlers.onPointerUp}
+      onPointerCancel={handlers.onPointerCancel}
+      style={{
+        cursor: isDragging ? "grabbing" : "grab",
+        touchAction: "none",
+      }}
+    >
       <svg
         className="graph-canvas"
         viewBox={`0 0 ${layout.width} ${layout.height}`}
