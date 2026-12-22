@@ -26,6 +26,10 @@ import {
   X,
   Zap,
 } from "lucide-react"
+import {
+  AuthDialog,
+  // type AuthTab,
+} from "@/features/Auth/components/auth-dialog"
 import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import {
@@ -46,6 +50,10 @@ import type {
   SupportState,
 } from "@/features/agent/types"
 import { cn } from "@/lib/utils"
+import type { SignInValues, SignUpValues } from "../Auth/schemas/auth-schema"
+import { signIn, signUp } from "../Auth/api/auth-api"
+import { toast } from "@/components/ui/toast"
+import { useUser } from "@/hooks/use-user"
 
 type AgentSessionProps = {
   onNewConversation: () => void
@@ -73,17 +81,20 @@ export default function AgentPage() {
 }
 
 function AgentSession({ onNewConversation }: AgentSessionProps) {
-  const { theme, setTheme } = useTheme()
   const stream = useStream<SupportState, SupportInterrupt>({
     assistantId: AGENT_ASSISTANT_ID,
     apiUrl: import.meta.env.VITE_LANGGRAPH_API_URL ?? "http://localhost:2024",
   })
+
+  const { theme, setTheme } = useTheme()
+  const { setUser, getUser } = useUser()
 
   const [draft, setDraft] = useState("")
   const [messages, setMessages] = useState<Message[]>([])
   const [nodeStatuses, setNodeStatuses] = useState<Record<string, NodeStatus>>(
     {}
   )
+
   const [graph, setGraph] = useState<Awaited<
     ReturnType<typeof stream.client.assistants.getGraph>
   > | null>(null)
@@ -99,6 +110,7 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
   const [runSequence, setRunSequence] = useState(0)
   const [interruptReply, setInterruptReply] = useState("")
 
+  const user = getUser()
   const messagesViewport = useRef<HTMLDivElement>(null)
   const shouldFollowMessages = useRef(true)
   const composer = useRef<HTMLTextAreaElement>(null)
@@ -113,10 +125,12 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
         (nodeStatuses[String(node.id)] ?? nodeStatuses[node.name ?? ""]) ===
         "complete"
     ).length ?? 0
+
   const graphProgress =
     graph?.nodes.length && completedNodes
       ? completedNodes / graph.nodes.length
       : 0
+
   const visibleNodeStatuses =
     stream.interrupts.length > 0
       ? Object.fromEntries(
@@ -126,12 +140,14 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
           ])
         )
       : nodeStatuses
+
   const isQuestionMatch =
     Boolean(activeQuestion) &&
     Boolean(state.customerQuestion) &&
     (state.customerQuestion === activeQuestion ||
       state.customerQuestion?.includes(activeQuestion) ||
       activeQuestion.includes(state.customerQuestion || ""))
+
   const currentAnswer =
     runSequence > 0 &&
     !stream.isLoading &&
@@ -145,11 +161,13 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
           content: response,
         }
       : null
+
   const visibleMessages =
     currentAnswer &&
     !messages.some((message) => message.id === currentAnswer.id)
       ? [...messages, currentAnswer]
       : messages
+
   const graphStatusLabel = stream.isLoading
     ? "Running"
     : stream.interrupts.length
@@ -159,6 +177,7 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
         : graphStatus === "ready"
           ? "Ready"
           : "Connecting"
+
   const scrollMessagesToBottom = () => {
     requestAnimationFrame(() => {
       const viewport = messagesViewport.current
@@ -238,6 +257,20 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+
+    if (!user || !user.emailVerifiedAt) {
+      toast.add({
+        title: !user
+          ? "Authentication Required"
+          : "Email Verification Required",
+        type: "error",
+        description: !user
+          ? "Please sign in to your account to continue."
+          : "Please verify your email address before proceeding.",
+      })
+
+      return
+    }
     const question = draft.trim()
     if (!question || stream.isLoading) return
 
@@ -268,7 +301,7 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
         {
           config: {
             configurable: {
-              email: "josephuzuegbu55@gmail.com",
+              email: user.email,
             },
           },
         }
@@ -359,6 +392,49 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
     scrollMessagesToBottom()
   }, [assistantRunning])
 
+  const handleSignIn = async (value: SignInValues) => {
+    try {
+      const user = await signIn(value)
+      setUser(user)
+      toast.add({
+        type: "success",
+        title: "Sign In",
+        description: "Sign in successfully",
+      })
+      return
+    } catch (error) {
+      toast.add({
+        type: "error",
+        title: "Sign In Failed",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Unable to sign in. Please check your credentials and try again.",
+      })
+    }
+  }
+
+  const handleSignUp = async (value: SignUpValues) => {
+    try {
+      await signUp(value)
+      toast.add({
+        type: "success",
+        title: "Sign Up",
+        description: "Sign Up successfully",
+      })
+      return
+    } catch (error) {
+      toast.add({
+        type: "error",
+        title: "Sign In Failed",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Unable to sign in. Please check your credentials and try again.",
+      })
+    }
+  }
+
   return (
     <main className="agent-app h-svh max-h-svh overflow-hidden bg-background text-foreground">
       <header className="agent-header flex h-[72px] items-center justify-between border-b border-border px-4 sm:px-6 xl:px-8">
@@ -416,6 +492,7 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
             <span className="hidden sm:inline">New conversation</span>
             <span className="sm:hidden">New</span>
           </Button>
+          <AuthDialog onSignIn={handleSignIn} onSignUp={handleSignUp} />
         </div>
       </header>
 
