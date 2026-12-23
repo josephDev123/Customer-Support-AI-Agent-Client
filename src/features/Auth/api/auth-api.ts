@@ -27,7 +27,8 @@ export async function signIn(values: SignInValues): Promise<User> {
     throw new Error(message)
   }
 
-  return result as User
+  console.log("server return user:", result)
+  return result.user as User
 }
 
 export async function signUp(values: SignUpValues): Promise<void> {

@@ -84,10 +84,17 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
   const stream = useStream<SupportState, SupportInterrupt>({
     assistantId: AGENT_ASSISTANT_ID,
     apiUrl: import.meta.env.VITE_LANGGRAPH_API_URL ?? "http://localhost:2024",
+
+    fetch: async (input, init) => {
+      return fetch(input, {
+        ...init,
+        credentials: "include",
+      })
+    },
   })
 
   const { theme, setTheme } = useTheme()
-  const { setUser, getUser } = useUser()
+  const { setUser, user } = useUser()
 
   const [draft, setDraft] = useState("")
   const [messages, setMessages] = useState<Message[]>([])
@@ -110,7 +117,7 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
   const [runSequence, setRunSequence] = useState(0)
   const [interruptReply, setInterruptReply] = useState("")
 
-  const user = getUser()
+  console.log(user)
   const messagesViewport = useRef<HTMLDivElement>(null)
   const shouldFollowMessages = useRef(true)
   const composer = useRef<HTMLTextAreaElement>(null)
@@ -395,6 +402,8 @@ function AgentSession({ onNewConversation }: AgentSessionProps) {
   const handleSignIn = async (value: SignInValues) => {
     try {
       const user = await signIn(value)
+
+      // console.log("inspect user from login:", user)
       setUser(user)
       toast.add({
         type: "success",
@@ -940,3 +949,5 @@ function Metric({
     </div>
   )
 }
+
+// I want a refund for this product with this order number:65647437
